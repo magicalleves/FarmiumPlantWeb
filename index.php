@@ -1,26 +1,20 @@
 <?php
 
 session_start();
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
-$ipaddress = $_SERVER['REMOTE_ADDR'];
-echo $_SESSION['userid'];
-
-$db = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
-
-session_start();
+require_once 'includes/dbh.php';
 
 // Check if the user is already logged in
 if (isset($_SESSION['userid'])) {
     // Get the user's last login time from the database
-    $userid = $_SESSION['userid'];
-    $query = "SELECT last_login FROM users WHERE usersId = $userid";
-    $result = $db->query($query);
-    $row = $result->fetch_assoc();
-    $last_login = $row['last_login'];
+    $userid = (int) $_SESSION['userid'];
+    $query = "SELECT last_login FROM users WHERE id = $userid";
+    $result = $conn->query($query);
+    $row = $result ? $result->fetch_assoc() : null;
+    $lastLogin = $row['last_login'] ?? null;
 
     // Compare the last login time with the current time
     $current_time = time();
-    $time_since_login = $current_time - $last_login;
+    $time_since_login = $lastLogin ? $current_time - strtotime($lastLogin) : 0;
 
     // Check if the time since last login is less than 24 hours
     if ($time_since_login > 86400) {
@@ -28,7 +22,8 @@ if (isset($_SESSION['userid'])) {
         unset($_SESSION['userid']);
     } else {
         // If it is less than 24 hours, consider the user to be logged in
-        header("Location: pages/menu");
+        header("Location: pages/menu.php");
+        exit();
     }
 }
 

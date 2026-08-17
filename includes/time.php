@@ -1,6 +1,6 @@
 <?php
 session_start();
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
+require_once __DIR__ . "/dbh.php";
 
 if (mysqli_connect_errno()) {
     echo "Failed to connect to MySQL: " . mysqli_connect_error();

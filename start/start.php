@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-$conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+require_once __DIR__ . "/../includes/dbh.php";
 
 $userid = $_SESSION['userid'];
 /*
@@ -89,7 +89,7 @@ $sql = "SELECT plant_named, plant_type, lastWatered FROM userPlants WHERE UsersI
                     <button id="log-water-btn" style="position: absolute; left: 130px; top: 12px;">Log watering<img src="../img/dropw.svg"></button>
                     <button id="log-water-btn" style="position: absolute; left: 130px; top: 12px;background-color: green;display: none">Saved<img src="../img/dropw.svg"></button>
 
-                        
+
 
                     <h1 style="font-size: 18px; font-weight: 600; color: #3D4D43; margin-left: 20px; margin-top: 15px;"><?php echo $plantName;?></h1>
 
@@ -102,7 +102,7 @@ $sql = "SELECT plant_named, plant_type, lastWatered FROM userPlants WHERE UsersI
 
 
         </div>
-  
+
 
         <script>
         $(document).ready(function() {

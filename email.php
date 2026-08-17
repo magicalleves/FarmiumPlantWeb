@@ -1,40 +1,22 @@
 <?php
-// Import PHPMailer classes into the global namespace
-// These must be at the top of your script, not inside a function
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\SMTP;
-use PHPMailer\PHPMailer\Exception;
 
-//Load Composer's autoloader
 require 'vendor/autoload.php';
+require_once 'includes/mail.php';
 
-//Create an instance; passing `true` enables exceptions
-$mail = new PHPMailer(true);
+$testRecipient = 'no-reply@evagadz.com';
+$mail = farmiumMailer();
 
 try {
-    //Server settings
-    $mail->SMTPDebug = SMTP::DEBUG_SERVER;                      //Enable verbose debug output
-    $mail->isSMTP();                                            //Send using SMTP
-    $mail->Host       = 'smtp.hostinger.com';                     //Set the SMTP server to send through
-    $mail->SMTPAuth   = true;                                   //Enable SMTP authentication
-    $mail->Username   = 'no-reply@evagadz.com';                     //SMTP username
-    $mail->Password   = 'Farmium123!';                               //SMTP password
-    $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS; // for port 465
-    $mail->Port = 465;
-
-    //Recipients
-    $mail->setFrom('no-reply@evagadz.com', 'Eva Gadz');
-    $mail->addAddress('eva.gadzhieva@gmail.com', 'Eva Gadzhieva');     //Add a recipient
-
-
-    //Content
-    $mail->isHTML(true);                                  //Set email format to HTML
-    $mail->Subject = 'Here is the subject';
-    $mail->Body    = 'This is the HTML message body <b>in bold!</b>';
-    $mail->AltBody = 'This is the body in plain text for non-HTML mail clients';
-
+    $mail->addAddress($testRecipient);
+    $mail->isHTML(true);
+    $mail->Subject = 'Farmium email test';
+    $mail->Body = '<p>Farmium SMTP is working.</p>';
+    $mail->AltBody = 'Farmium SMTP is working.';
     $mail->send();
-    echo 'Message has been sent';
-} catch (Exception $e) {
-    echo "Message could not be sent. Mailer Error: {$mail->ErrorInfo}";
+
+    echo 'Test email sent.';
+} catch (Throwable $e) {
+    http_response_code(500);
+    error_log('Test email failed: ' . $e->getMessage());
+    echo 'Test email failed.';
 }

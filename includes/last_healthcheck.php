@@ -2,7 +2,7 @@
 
 session_start();
 
-$conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+require_once __DIR__ . "/dbh.php";
 
 $userid = $_SESSION['userid'];
 

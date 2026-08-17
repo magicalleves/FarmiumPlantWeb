@@ -10,7 +10,7 @@ if (!isset($_SESSION["userid"])) {
 
 $userid = $_SESSION['userid'];
 
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
+require_once __DIR__ . "/../includes/dbh.php";
 if (!$conn) die("DB connection failed: " . mysqli_connect_error());
 
 $sql = "SELECT plant_named, plant_type, lastWatered, next_watering FROM userPlants WHERE UsersId = $userid LIMIT 1";

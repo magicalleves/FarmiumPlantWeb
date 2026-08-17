@@ -1,88 +1,118 @@
 <?php
+
 session_start();
-$userid = $_SESSION['userid'];
+require_once 'dbh.php';
 
-if (!isset($userid)) {
-    die("User not logged in.");
+if (!isset($_SESSION['userid'])) {
+    die('User not logged in.');
 }
 
-// Database connection
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
-if (!$conn) die("DB connection failed: " . mysqli_connect_error());
+$userId = (int) $_SESSION['userid'];
+$result = mysqli_query($conn, "SELECT plant_type FROM userPlants WHERE usersId = $userId ORDER BY id DESC LIMIT 1");
 
-// Get the plant type for this user (first plant)
-$result = mysqli_query($conn, "SELECT plant_type FROM userPlants WHERE usersId = $userid LIMIT 1");
-if (!$result || mysqli_num_rows($result) == 0) {
-    die("No plant found for this user.");
+if (!$result || mysqli_num_rows($result) === 0) {
+    die('No plant found for this user.');
 }
+
 $row = mysqli_fetch_assoc($result);
 $plantType = $row['plant_type'];
+$config = require __DIR__ . '/config.local.php';
+$apiKey = $config['openai']['api_key'] ?? '';
 
-// OpenAI API key
-$apiKey = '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'; // Replace with your new GPT API key
-
-// Prompt to send to GPT
-$prompt = $plantType . '. First value: care difficulty. Second: soil wetness (make user understand). Third: sun exposure (Low, Partial, High). Fourth: toxicity in max 3 words (detail what it is toxic to). Fifth: watering frequency per week in days only. Separate all values with commas.';
-
-// Use OpenAI Responses API (GPT-5)
-$data = [
-    "model" => "gpt-5",
-    "input" => $prompt
-];
-
-$ch = curl_init("https://api.openai.com/v1/responses");
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    "Content-Type: application/json",
-    "Authorization: Bearer $apiKey"
-]);
-curl_setopt($ch, CURLOPT_POST, true);
-curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
-
-$response = curl_exec($ch);
-if (!$response) {
-    die("OpenAI API request failed: " . curl_error($ch));
+function defaultPlantDetails(): array
+{
+    return ['Medium', 'Water when top soil is dry', 'Partial', 'Check before handling', 7];
 }
 
-curl_close($ch);
+function extractOpenAIText(array $responseData): string
+{
+    if (isset($responseData['output_text'])) {
+        return trim($responseData['output_text']);
+    }
 
-// Decode API response
-$responseData = json_decode($response, true);
+    foreach ($responseData['output'] ?? [] as $output) {
+        foreach ($output['content'] ?? [] as $content) {
+            if (isset($content['text'])) {
+                return trim($content['text']);
+            }
+        }
+    }
 
-// Extract GPT output safely
-$generatedText = '';
-if (isset($responseData['output'][1]['content'][0]['text'])) {
-    $generatedText = $responseData['output'][1]['content'][0]['text'];
-} else {
-    die("No output from GPT API. Full response: " . json_encode($responseData));
+    return '';
 }
 
-echo $generatedText; // "Easy, evenly moist not soggy, High, Non-toxic to pets, 1-2"
+function fetchPlantDetails(string $plantType, string $apiKey): array
+{
+    $prompt = $plantType . '. Return exactly 5 comma-separated values and nothing else: care difficulty, soil wetness after watering, sun exposure as Low or Partial or High, toxicity in max 3 words, watering frequency in days as one number.';
 
+    $payload = [
+        'model' => 'gpt-4o-mini',
+        'input' => $prompt,
+        'temperature' => 0.2,
+        'max_output_tokens' => 120,
+    ];
 
-// Parse values
-$array = array_map('trim', explode(',', $generatedText));
-for ($i = 0; $i < 5; $i++) if (!isset($array[$i])) $array[$i] = '';
+    $ch = curl_init('https://api.openai.com/v1/responses');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode($payload),
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey,
+        ],
+        CURLOPT_TIMEOUT => 30,
+    ]);
 
-// Ensure watering frequency is numeric for next_watering calculation
-$wateringDays = is_numeric($array[4]) ? intval($array[4]) : 7; // default 7 days
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+
+    if ($response === false || $httpCode < 200 || $httpCode >= 300) {
+        error_log('OpenAI plant details failed: ' . ($curlError ?: $response));
+        return defaultPlantDetails();
+    }
+
+    $responseData = json_decode($response, true);
+    $generatedText = is_array($responseData) ? extractOpenAIText($responseData) : '';
+    $parts = array_map('trim', explode(',', $generatedText));
+
+    if (count($parts) < 5) {
+        error_log('OpenAI plant details had unexpected format: ' . $generatedText);
+        return defaultPlantDetails();
+    }
+
+    $wateringDays = preg_replace('/[^0-9]/', '', $parts[4]);
+
+    return [
+        $parts[0],
+        $parts[1],
+        $parts[2],
+        $parts[3],
+        $wateringDays !== '' ? max(1, (int) $wateringDays) : 7,
+    ];
+}
+
+[$careDiff, $soilWetness, $sunExp, $dangers, $wateringDays] = fetchPlantDetails($plantType, $apiKey);
 $nextWatering = date('Y-m-d', strtotime("+$wateringDays days"));
 
-// Update userPlants table
-$sql2 = "UPDATE userPlants SET 
-    care_diff = '" . mysqli_real_escape_string($conn, $array[0]) . "',
-    sun_exp = '" . mysqli_real_escape_string($conn, $array[2]) . "',
-    watering = $wateringDays,
-    dangers = '" . mysqli_real_escape_string($conn, $array[3]) . "',
-    next_watering = '$nextWatering'
-    WHERE usersId = $userid";
+$stmt = mysqli_prepare(
+    $conn,
+    'UPDATE userPlants
+     SET care_diff = ?, sun_exp = ?, watering = ?, dangers = ?, next_watering = ?
+     WHERE usersId = ?'
+);
 
-if (!mysqli_query($conn, $sql2)) {
-    die("SQL update failed: " . mysqli_error($conn));
+if (!$stmt) {
+    die('SQL prepare failed: ' . mysqli_error($conn));
 }
 
-mysqli_close($conn);
+mysqli_stmt_bind_param($stmt, 'ssissi', $careDiff, $sunExp, $wateringDays, $dangers, $nextWatering, $userId);
 
-// Redirect to menu
-header("Location: ../pages/menu.php");
+if (!mysqli_stmt_execute($stmt)) {
+    die('SQL update failed: ' . mysqli_stmt_error($stmt));
+}
+
+header('Location: ../pages/menu.php');
 exit();

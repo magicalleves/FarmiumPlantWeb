@@ -2,7 +2,7 @@
 session_start();
 
 // db connection
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
+require_once __DIR__ . "/../includes/dbh.php";
 $userid = $_SESSION['userid'];
 
 // expired user session

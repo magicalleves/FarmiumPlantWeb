@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-$conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+require_once __DIR__ . "/../includes/dbh.php";
 
 $userid = $_SESSION['userid'];
 
@@ -10,17 +10,11 @@ if (!isset($_SESSION["useruid"])) {
     window.location.replace('../index'); </script>";
 }
 
-session_start();
-
-//connection to db
-$conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
-$userid = $_SESSION['userid'];
-
 //expired session user
 if (!isset($_SESSION["userid"])) {
     echo "<script> alert('Please log in first!')
     window.location.replace('../index'); </script>";
-} 
+}
 
 //delete function of plant
 if (isset($_POST['deletePlant'])) {
@@ -37,11 +31,11 @@ if (isset($_POST['deletePlant'])) {
 
 }
 function deletePlant() {
-    $conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+    $conn = farmiumDbConnection();
     $userid = $_SESSION['userid'];
     $sql = "DELETE FROM userPlants WHERE usersId = $userid";
 
-    mysqli_query($conn, $sql);  
+    mysqli_query($conn, $sql);
 
     echo "<script> $('#add-plant-btn').show();</script>";
 
@@ -76,7 +70,7 @@ mysqli_close($conn);
             .plant {
                 position: relative;
             }
-        
+
             .dele {
                 color: red;
                 cursor: pointer;
@@ -138,7 +132,7 @@ mysqli_close($conn);
         $(document).ready(function() {
           $("#confirm-plants").hide();
         });
-        
+
 
         function sendIdentification() {
                 const files = [...document.querySelector('input[type=file]').files];
@@ -153,13 +147,16 @@ mysqli_close($conn);
                     reader.readAsDataURL(file)
                 })
                 })
-                
-                Promise.all(promises).then((base64files) => {
+
+                Promise.all([
+                Promise.all(promises),
+                fetch('../includes/client-config.php').then(response => response.json())
+                ]).then(([base64files, appConfig]) => {
                 console.log(base64files)
-                        
+
                 const data = {
-                    
-                    api_key: "kDuvxVTXrfFfjyMrxJEziZEYRJD5zeIps1m5NQNI7oeBPlPRqD",
+
+                    api_key: appConfig.plantIdApiKey,
                     images: base64files,
                     // modifiers docs: https://github.com/flowerchecker/Plant-id-API/wiki/Modifiers
                     modifiers: ["crops_fast", "similar_images"],
@@ -172,7 +169,7 @@ mysqli_close($conn);
                                     "taxonomy",
                                     "synonyms"],
                 };
-                
+
                 fetch('https://api.plant.id/v2/identify', {
                     method: 'POST',
                     headers: {
@@ -182,7 +179,7 @@ mysqli_close($conn);
                 })
                 .then(response => response.json())
                 .then(data => {
-                    
+
 
                     console.log('Success Plant.id API:', data);
 
@@ -194,25 +191,9 @@ mysqli_close($conn);
 
 
 
-                    const options = {
-                        method: 'GET',
-                        headers: {
-                            'X-RapidAPI-Key': '07090a677cmsh481c32c3e2370cdp103244jsn7bef1b42e713',
-                            'X-RapidAPI-Host': 'house-plants.p.rapidapi.com'
-                        }
-                    };
-
-                    fetch('https://house-plants.p.rapidapi.com/latin/' + pCN, options)
-                        .then(response => response.json())
-                        .then(response => console.log(response))
-                        .catch(err => console.error(err));
-
-
-
-
                     counter++;
 
-                    var pCN = data.suggestions[0].plant_details.common_names[0];
+                    var pCN = data.suggestions?.[0]?.plant_details?.common_names?.[0] || "Unknown Plant";
 
 
                     var addedPlant = document.createElement("div");
@@ -241,7 +222,7 @@ mysqli_close($conn);
 
                     var r = document.createElement('div');
                     r.setAttribute('id', 'r' + counter);
-       
+
                     var addedPT2 = document.createElement('h1');
                     addedPT2.setAttribute('class', 'plant-common-name');
 
@@ -252,7 +233,7 @@ mysqli_close($conn);
 
                     var dele = document.createElement("h1");
                     dele.setAttribute('class', 'dele');
-                    dele.textContent = "Delete";    
+                    dele.textContent = "Delete";
 
                     addedPT2.textContent = pCN;
 
@@ -284,13 +265,13 @@ mysqli_close($conn);
                 });
                 }
             ;
-    
-            
-           
+
+
+
 
             $("#confirm-plants").click(function() {
 
-                
+
 
                 const plantContainer = document.getElementById('added-plant-container');
 
@@ -310,7 +291,7 @@ mysqli_close($conn);
                 console.log(`Number of plants: ${plantData.length}`);
                 console.log('Plant data:', plantData);
 
-                
+
 
                 if (plantData.length > 1 ) {
                     alert("Sorry! During our beta release, the max number of plants is one. Please continue by removing the rest plants.");
@@ -319,25 +300,30 @@ mysqli_close($conn);
                 } else {
 
                     var plantArray = [{
-                        userid: <?php echo $_SESSION["userid"];?>,
-                        plant_named: plantData[0].named,
-                        plant_type: plantData[0].scientificName
+                        named: plantData[0].named,
+                        scientificName: plantData[0].scientificName
                     }];
 
                     $.ajax({
                         url: '../includes/save.php',
                         type: 'POST',
-                        data: {plantArray: plantArray},
+                        data: {
+                            plantArray: JSON.stringify(plantArray)
+                        },
                         success: function(response) {
                             console.log(response);
-                        }   
+                            window.open("../includes/gpt3-data.php","_self");
+                        },
+                        error: function(xhr, status, error) {
+                            console.error("Save failed:", error);
+                            alert("Error saving your plant. Please try again.");
+                        }
                     });
-                    window.open("../includes/gpt3-data.php","_self");
                 };
 
-                
 
-                
+
+
 
         });
 
@@ -357,7 +343,7 @@ mysqli_close($conn);
                 url: "scan-plant.php",
                 data: {deletePlant: 'deletePlant'}
             });
-            
+
             var parent = $(this).parent();
             parent.remove();
         });

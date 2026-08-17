@@ -3,7 +3,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
 
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
+require_once __DIR__ . "/../includes/dbh.php";
 $userid = $_SESSION['userid'];
 
 if (!isset($_SESSION["userid"])) {

@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
+require_once __DIR__ . "/../includes/dbh.php";
 
 $userid = $_SESSION['userid'];
 
@@ -22,7 +22,7 @@ if (isset($_POST['deletePlant'])) {
 
 function deletePlant()
 {
-  $conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+  $conn = farmiumDbConnection();
   $userid = $_SESSION['userid'];
   $sql = "DELETE FROM userPlants WHERE usersId = $userid";
   mysqli_query($conn, $sql);
@@ -213,9 +213,12 @@ mysqli_close($conn);
         });
       });
 
-      Promise.all(promises).then(base64files => {
+      Promise.all([
+        Promise.all(promises),
+        fetch('../includes/client-config.php').then(response => response.json())
+      ]).then(([base64files, appConfig]) => {
         const data = {
-          api_key: "kDuvxVTXrfFfjyMrxJEziZEYRJD5zeIps1m5NQNI7oeBPlPRqD",
+          api_key: appConfig.plantIdApiKey,
           images: base64files,
           modifiers: ["crops_fast", "similar_images"],
           language: "en",

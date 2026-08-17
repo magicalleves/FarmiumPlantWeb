@@ -1,12 +1,22 @@
 <?php
 
-/*
-$conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+function farmiumDbConnection(): mysqli
+{
+    $config = require __DIR__ . '/config.local.php';
+    $dbConfig = $config['database'];
 
+    $connection = mysqli_connect(
+        $dbConfig['host'],
+        $dbConfig['username'],
+        $dbConfig['password'],
+        $dbConfig['name']
+    );
 
-$conn = mysqli_connect("localhost", "root", "", "u682141182_app");
-*/
+    if (!$connection) {
+        die("Database connection failed: " . mysqli_connect_error());
+    }
 
-// $conn = mysqli_connect("localhost", "u682141182_farmium", "Farmium123", "u682141182_webapp");
+    return $connection;
+}
 
-$conn = mysqli_connect("localhost", "u739871695_farmium", "Farmium123", "u739871695_web");
+$conn = farmiumDbConnection();
